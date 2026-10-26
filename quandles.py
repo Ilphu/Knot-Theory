@@ -557,6 +557,15 @@ def polynomial_string(polynomial):
         return "0"
     return "+".join(terms)
 
+def get_quandle_coloring_number(crossings1, crossings2, target, name1="Knot 1", name2="Knot 2"):
+    presentation1 = build_presentation(crossings1)
+    presentation2 = build_presentation(crossings2)
+
+    count1, maps1 = count_knot_homomorphisms(presentation1, target)
+    count2, maps2 = count_knot_homomorphisms(presentation2, target)
+
+    return (count1, count2)
+
 def compare_knots(crossings1, crossings2, target, endo_subset, name1="Knot 1", name2="Knot 2"):
     presentation1 = build_presentation(crossings1)
     presentation2 = build_presentation(crossings2)
@@ -594,10 +603,17 @@ def compare_knots(crossings1, crossings2, target, endo_subset, name1="Knot 1", n
     return polynomial1, polynomial2
 
 def comparison_workflow():
-    name1, crossings1 = read_knot(1)
-    target = select_target_quandle()
+    inpt = ""
+    while inpt != "y":
+        name1, crossings1 = read_knot(1)
+        name2, crossings2 = read_knot(2)
+        target = select_target_quandle()
+        count1, count2 = get_quandle_coloring_number(crossings1, crossings2, target)
+        print(f"Q_X({name1}) = {count1}\nQ_X({name2}) = {count2}")
+        print("Would you like to select these knots and quandle? (y/N):", end='')
+        inpt = input()
+        
     endo_subset = select_endomorphisms(target)
-    name2, crossings2 = read_knot(2)
     print("\nUsing the same target quandle and endomorphisms for both knots/links.")
     compare_knots(crossings1, crossings2, target, endo_subset, name1, name2)
 
@@ -665,7 +681,7 @@ def main():
         n2 = int(args[2])
 
         print(f"-- Fundemental Quandle 1 ({r1} crossings) -- ")
-        crossings = read_fundemental_quandle(r1)
+        name, crossings = read_knot(1) #read_fundemental_quandle(r1)
 
         print(f"-- Quandle 2 (order {n2}) --")
         quandle_2 = read_quandle_table(n2)
