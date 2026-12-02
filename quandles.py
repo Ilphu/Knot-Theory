@@ -394,6 +394,25 @@ def print_adjacency_matrix(hom_set, adjacency_matrix):
             print(str(val).center(width), end = "")
         print()
 
+def check_closure(hom_set, quandle):
+    image = []
+    seen = set()
+    for element in hom_set:
+        if element not in seen:
+            seen.add(element)
+            image.append(element)
+    i = 0
+    while i < len(image):
+        a = image[i]
+        for j in range(i + 1):
+            b = image[j]
+            for value in (quandle[a][b], quandle[b][a]):
+                if value not in seen:
+                    seen.add(value)
+                    image.append(value)
+        i += 1
+    return image, len(image)
+
 def write_quandles_to_file(quandles, filename):
     f = open(filename, "w")
     f.write(f"Number of quandles: {len(quandles)}\n")
