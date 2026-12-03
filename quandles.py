@@ -371,7 +371,7 @@ def adj_matrix_builder(hom_set, endo_subset):
                 if phi_ci == hom_set[j]:
                     adj_matrix[i][j] += 1
     return adj_matrix
-
+    
 def vertex_label(mapping):
     label = tuple(mapping)
     return str(label)
@@ -412,6 +412,192 @@ def check_closure(hom_set, quandle):
                     image.append(value)
         i += 1
     return image, len(image)
+
+def maps_to_subset(maps, order):
+    # turns a list of maps (each a list with maps[x] = image of x) into the
+    # {x: [image of x under each map]} format used by read_subset,
+    # select_endomorphisms and adj_matrix_builder
+    subset = {x: [] for x in range(order)}
+    for mapping in maps:
+        for x in range(order):
+            subset[x].append(mapping[x])
+    return subset
+
+def zero_matrix(rows, cols):
+    return [[0] * cols for _ in range(rows)]
+
+def edge_matrix_builder(src_homs, tgt_homs, map_subset):
+    # generalization of adj_matrix_builder: entry [i][j] counts the maps m in
+    # map_subset with m o src_homs[i] == tgt_homs[j]. rows = len(src_homs),
+    # cols = len(tgt_homs), so it need not be square. with src = tgt and
+    # map_subset = S_i this is the intra-layer matrix, and with tgt = the
+    # homs into X_{i+1} and map_subset = G_i it is the inter-layer matrix
+    matrix = zero_matrix(len(src_homs), len(tgt_homs))
+    if len(map_subset) == 0:
+        return matrix
+    num_maps = len(map_subset[0])
+    tgt_index = {tuple(h): j for j, h in enumerate(tgt_homs)}
+    for i in range(len(src_homs)):
+        f = src_homs[i]
+        for x in range(num_maps):
+            image = tuple(map_subset[val][x] for val in f)
+            if image not in tgt_index:
+                raise ValueError("a map in the subset does not send a coloring "
+                                 "to a valid coloring of the target quandle")
+            matrix[i][tgt_index[image]] += 1
+    return matrix
+
+def compute_hyperquiver(link, D):
+    # link: a presentation (as returned by build_presentation)
+    # D = (X_list, S_list, G_list):
+    #   X_list[i]: quandle table X_{i} (a trailing [] is the empty quandle)
+    #   S_list[i]: subset of End(X_{i}), in the {x: [images]} format
+    #   G_list[i]: subset of Hom(X_{i}, X_{i+1}), in the same format
+    #
+    # returns (hom_sets, hyperquiver) where hom_sets[i] lists the vertices
+    # (colorings) of quiver i, and hyperquiver[i][j] is the adjacency matrix
+    # of edges from quiver i to quiver j, of size
+    # len(hom_sets[i]) x len(hom_sets[j])
+    X_list, S_list, G_list = D
+    layers = len(X_list)
+
+    hom_sets = []
+    for X in X_list:
+        if len(X) == 0:
+            hom_sets.append([])
+        else:
+            count, maps = count_knot_homomorphisms(link, X)
+            hom_sets.append(maps)
+
+    hyperquiver = []
+    for i in range(layers):
+        row = []
+        for j in range(layers):
+            if i == j and i < len(S_list):
+                # E_{i -> i}: f' = s o f for s in S_i
+                block = edge_matrix_builder(hom_sets[i], hom_sets[i], S_list[i])
+            elif j == i + 1 and i < len(G_list):
+                # E_{i -> i+1}: h = g o f for g in G_i
+                block = edge_matrix_builder(hom_sets[i], hom_sets[j], G_list[i])
+            else:
+                block = zero_matrix(len(hom_sets[i]), len(hom_sets[j]))
+            row.append(block)
+        hyperquiver.append(row)
+    return hom_sets, hyperquiver
+
+def in_degrees(adj_matrix):
+    # in-degree of every vertex = column sum (parallel edges count separately);
+    # also works for the rectangular inter-layer blocks
+    return [sum(column) for column in zip(*adj_matrix)]
+
+def in_degree_polynomial(adj_matrix):
+    polynomial = {}
+    for degree in in_degrees(adj_matrix):
+        if degree in polynomial:
+            polynomial[degree] += 1
+        else:
+            polynomial[degree] = 1
+    return polynomial
+
+def add_term(polynomial, monomial, coefficient=1):
+    polynomial[monomial] = polynomial.get(monomial, 0) + coefficient
+
+def hyperquiver_polynomial(link, D):
+    # returns {monomial: coefficient}, where a monomial is a tuple of
+    # (variable, exponent) pairs, so two links can be compared with ==
+    X_list = D[0]
+    hom_sets, hyperquiver = compute_hyperquiver(link, D)
+    layers = len(X_list)
+
+    # |Im(f)| for every vertex f of every quiver
+    image_sizes = []
+    for i in range(layers):
+        image_sizes.append([check_closure(f, X_list[i])[1] for f in hom_sets[i]])
+
+    polynomial = {}
+    for i in range(layers):
+        # first sum: one term per vertex f of quiver i, using only E_{i->i}
+        degrees = in_degrees(hyperquiver[i][i])
+        for a in range(len(hom_sets[i])):
+            add_term(polynomial, (("u", degrees[a]), ("v", image_sizes[i][a])))
+
+        # second sum: one term per edge (f, g, h) in E_{i->i+1}; the entry
+        # block[a][b] is the number of such edges, so it is the coefficient
+        if i + 1 < layers:
+            block = hyperquiver[i][i + 1]
+            degrees = in_degrees(block)
+            for a in range(len(block)):
+                for b in range(len(block[a])):
+                    if block[a][b] > 0:
+                        monomial = (("w", degrees[b]),
+                                    (f"v_{i + 1}", image_sizes[i][a]),
+                                    (f"v_{i + 2}", image_sizes[i + 1][b]))
+                        add_term(polynomial, monomial, block[a][b])
+    return polynomial
+
+def hyperquiver_polynomial_string(polynomial):
+    terms = []
+    for monomial in sorted(polynomial, reverse=True):
+        factors = ""
+        for name, exponent in monomial:
+            factors += f"{name}^{exponent}"
+        terms.append(f"{polynomial[monomial]}{factors}")
+    if len(terms) == 0:
+        return "0"
+    return "+".join(terms)
+
+
+def select_endomorphisms(quandle):
+    return select_homomorphisms(quandle, quandle, "Endomorphisms")
+
+def compare_hyperquivers(crossings1, crossings2, D, name1="Knot 1", name2="Knot 2"):
+    presentation1 = build_presentation(crossings1)
+    presentation2 = build_presentation(crossings2)
+
+    polynomial1 = hyperquiver_polynomial(presentation1, D)
+    polynomial2 = hyperquiver_polynomial(presentation2, D)
+
+    print(f"\n{name1}:")
+    print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial1))
+    print(f"\n{name2}:")
+    print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial2))
+
+    if polynomial1 != polynomial2:
+        print("\nDifferent polynomials: the knots/links are different.")
+    else:
+        print("\nThe hyperquiver polynomials match.")
+        print("These knots/links are not distinguished by the hyperquiver polynomial for the selected quandles, endomorphisms, and homomorphisms.")
+
+    return polynomial1, polynomial2
+
+def hyperquiver_workflow():
+    inpt = ""
+    while inpt != "y":
+        name1, crossings1 = read_knot(1)
+        name2, crossings2 = read_knot(2)
+        k = int(input("\nNumber of quandles k in the sequence X_1, ..., X_k: "))
+        while k < 1:
+            k = int(input("Please enter a positive number: "))
+        X_list = []
+        for i in range(k):
+            X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
+        for i in range(k):
+            count1, count2 = get_quandle_coloring_number(crossings1, crossings2, X_list[i])
+            print(f"X_{i + 1}: Q_X({name1}) = {count1}, Q_X({name2}) = {count2}")
+        print("Would you like to select these knots and quandles? (y/N):", end='')
+        inpt = input()
+
+    S_list = []
+    G_list = []
+    for i in range(k):
+        print(f"\n-- Endomorphisms S_{i + 1} of X_{i + 1} --")
+        S_list.append(select_endomorphisms(X_list[i]))
+        if i + 1 < k:
+            print(f"\n-- Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2} --")
+            G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
+
+    print("\nUsing the same quandles, endomorphisms and homomorphisms for both knots/links.")
+    compare_hyperquivers(crossings1, crossings2, (X_list, S_list, G_list), name1, name2)
 
 def write_quandles_to_file(quandles, filename):
     f = open(filename, "w")
@@ -485,9 +671,9 @@ def read_knot(knot_number):
         crossings = read_fundemental_quandle(r)
         return name, crossings
 
-def select_target_quandle():
+def select_target_quandle(title="Target quandle for BOTH knots/links"):
     while True:
-        print("\n-- Target quandle for BOTH knots/links --")
+        print(f"\n-- {title} --")
         print("1. Generate quandles and select one")
         print("2. Enter a quandle table manually")
         choice = int(input("Choose 1 or 2: "))
@@ -518,15 +704,14 @@ def select_target_quandle():
                 continue
             return table
 
-def select_endomorphisms(quandle):
-    order = len(quandle)
-    endomorphisms = gen_all_homomorphisms(quandle, quandle)
-    print(f"\nEndomorphisms ({len(endomorphisms)}):")
-    for i in range(len(endomorphisms)):
-        print(f"{i + 1}: {endomorphisms[i]}")
-    
+def select_homomorphisms(source, target, name="Homomorphisms"):
+    homomorphisms = gen_all_homomorphisms(source, target)
+    print(f"\n{name} ({len(homomorphisms)}):")
+    for i in range(len(homomorphisms)):
+        print(f"{i + 1}: {homomorphisms[i]}")
+
     valid_numbers = []
-    for i in range(len(endomorphisms)):
+    for i in range(len(homomorphisms)):
         valid_numbers.append(str(i + 1))
     valid = False
     while not valid:
@@ -534,14 +719,14 @@ def select_endomorphisms(quandle):
         selected = []
         valid = True
         if raw.lower() == "all":
-            selected = endomorphisms
+            selected = homomorphisms
         else:
             for item in raw.split():
                 if item not in valid_numbers:
                     valid = False
                     break
                 number = int(item)
-                mapping = endomorphisms[number - 1]
+                mapping = homomorphisms[number - 1]
                 if mapping not in selected:
                     selected.append(mapping)
         if len(selected) == 0:
@@ -549,11 +734,10 @@ def select_endomorphisms(quandle):
         if not valid:
             print("Please enter valid list numbers or all.")
 
-    endo_subset = {x: [] for x in range(order)}
-    for mapping in selected:
-        for x in range(order):
-            endo_subset[x].append(mapping[x])
-    return endo_subset
+    return maps_to_subset(selected, len(source))
+
+def select_endomorphisms(quandle):
+    return select_homomorphisms(quandle, quandle, "Endomorphisms")
 
 def in_degree_polynomial(adj_matrix):
     polynomial = {}
@@ -648,6 +832,7 @@ def print_usage():
     print("  -a keeps every labelled quandle instead of one per isomorphism class")
     print("  python3 quandles.py -e n           Generate all of the endomorphisms from a finate quandle to itself")
     print("  python3 quandles.py -c             Compare two knots/links using in-degree polynomials")
+    print("  python3 quandles.py -hq            Compare two knots/links using the hyperquiver polynomial")
 
 def main():
     args = sys.argv[1:]
@@ -753,6 +938,9 @@ def main():
 
     elif mode == "-c":
         comparison_workflow()
+
+    elif mode == "-hq":
+        hyperquiver_workflow()
 
     else:
         print(f"Unknown mode: {mode}")
