@@ -550,40 +550,45 @@ def hyperquiver_polynomial_string(polynomial):
 def select_endomorphisms(quandle):
     return select_homomorphisms(quandle, quandle, "Endomorphisms")
 
-def compare_hyperquivers(crossings1, crossings2, D, name1="Knot 1", name2="Knot 2"):
+def build_hyperquivers(crossings1, D, name1="Knot 1"):
     presentation1 = build_presentation(crossings1)
-    presentation2 = build_presentation(crossings2)
+    # presentation2 = build_presentation(crossings2)
 
     polynomial1 = hyperquiver_polynomial(presentation1, D)
-    polynomial2 = hyperquiver_polynomial(presentation2, D)
+    # polynomial2 = hyperquiver_polynomial(presentation2, D)
 
     print(f"\n{name1}:")
     print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial1))
-    print(f"\n{name2}:")
-    print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial2))
+    # print(f"\n{name2}:")
+    # print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial2))
 
-    if polynomial1 != polynomial2:
-        print("\nDifferent polynomials: the knots/links are different.")
-    else:
-        print("\nThe hyperquiver polynomials match.")
-        print("These knots/links are not distinguished by the hyperquiver polynomial for the selected quandles, endomorphisms, and homomorphisms.")
+    # if polynomial1 != polynomial2:
+    #     print("\nDifferent polynomials: the knots/links are different.")
+    # else:
+    #     print("\nThe hyperquiver polynomials match.")
+    #     print("These knots/links are not distinguished by the hyperquiver polynomial for the selected quandles, endomorphisms, and homomorphisms.")
 
-    return polynomial1, polynomial2
+    return polynomial1#, polynomial2
 
 def hyperquiver_workflow():
     inpt = ""
     while inpt != "y":
-        name1, crossings1 = read_knot(1)
-        name2, crossings2 = read_knot(2)
+        num_links = int(input("How many links do you want to compare?\n"))
+        link_names = []
+        crossings_list = []
+        for m in range (num_links):
+            name, crossings = read_knot(m + 1)
+            link_names.append(name)
+            crossings_list.append(crossings)
         k = int(input("\nNumber of quandles k in the sequence X_1, ..., X_k: "))
         while k < 1:
             k = int(input("Please enter a positive number: "))
         X_list = []
         for i in range(k):
             X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
-        for i in range(k):
-            count1, count2 = get_quandle_coloring_number(crossings1, crossings2, X_list[i])
-            print(f"X_{i + 1}: Q_X({name1}) = {count1}, Q_X({name2}) = {count2}")
+        # for i in range(k):
+        #     count1, count2 = get_quandle_coloring_number(crossings1, crossings2, X_list[i])
+        #     print(f"X_{i + 1}: |Hom(Q_X({name1}), X_{i + 1})| = {count1}, |Hom(Q_X({name2}), X_{i + 1})| = {count2}")
         print("Would you like to select these knots and quandles? (y/N):", end='')
         inpt = input()
 
@@ -597,7 +602,8 @@ def hyperquiver_workflow():
             G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
 
     print("\nUsing the same quandles, endomorphisms and homomorphisms for both knots/links.")
-    compare_hyperquivers(crossings1, crossings2, (X_list, S_list, G_list), name1, name2)
+    for i in range(num_links):
+        build_hyperquivers(crossings_list[i], (X_list, S_list, G_list), link_names[i])
 
 def write_quandles_to_file(quandles, filename):
     f = open(filename, "w")
