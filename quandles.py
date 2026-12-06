@@ -21,7 +21,7 @@ knot_database = {
     "L4a1": [(2, 3, 0), (3, 2, 1), (0, 1, 2), (1, 0, 3)],
     "L5a1": [(0, 2, 4), (4, 1, 3), (0, 2, 1), (1, 3, 2), (1, 3, 6)],
     "L6n1": [(2, 3, 0), (5, 2, 4), (5, 4, 0), (0, 1, 2), (0, 1, 4), (5, 4, 2)],
-    "L6a1": [(2, 3, 1), (1, 5, 2), (3, 1, 0), (0, 4, 5), (4, 0, 3), (5, 2, 4)],
+    "L6a1": [(2, 3, 1), (1, 5, 2), (1, 3, 0), (0, 4, 5), (4, 0, 3), (2, 5, 4)],
     "L6a2": [(1, 2, 0), (0, 3, 2), (4, 0, 1), (5, 1, 3), (3, 4, 5), (2, 5, 4)],
     "L6a3": [(4, 3, 0), (1, 0, 4), (5, 4, 1), (2, 1, 5), (3, 5, 2), (0, 2, 3)],
     "L6a4": [(4, 0, 1), (1, 3, 4), (2, 5, 1), (1, 3, 0), (4, 0, 2), (2, 5, 3)],
@@ -562,12 +562,6 @@ def build_hyperquivers(crossings1, D, name1="Knot 1"):
     # print(f"\n{name2}:")
     # print("Hyperquiver polynomial:", hyperquiver_polynomial_string(polynomial2))
 
-    # if polynomial1 != polynomial2:
-    #     print("\nDifferent polynomials: the knots/links are different.")
-    # else:
-    #     print("\nThe hyperquiver polynomials match.")
-    #     print("These knots/links are not distinguished by the hyperquiver polynomial for the selected quandles, endomorphisms, and homomorphisms.")
-
     return polynomial1#, polynomial2
 
 def hyperquiver_workflow():
@@ -586,9 +580,12 @@ def hyperquiver_workflow():
         X_list = []
         for i in range(k):
             X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
-        # for i in range(k):
-        #     count1, count2 = get_quandle_coloring_number(crossings1, crossings2, X_list[i])
-        #     print(f"X_{i + 1}: |Hom(Q_X({name1}), X_{i + 1})| = {count1}, |Hom(Q_X({name2}), X_{i + 1})| = {count2}")
+        for m in range(num_links):
+            for n in range(num_links):
+                for i in range(k):
+                    if (n > m):
+                        count1, count2 = get_quandle_coloring_number(crossings_list[m], crossings_list[n], X_list[i])
+                        print(f"X_{i + 1}: |Hom(Q_X({link_names[m]}), X_{i + 1})| = {count1}, |Hom(Q_X({link_names[n]}), X_{i + 1})| = {count2}")
         print("Would you like to select these knots and quandles? (y/N):", end='')
         inpt = input()
 
@@ -649,6 +646,59 @@ def render_dot(in_file="quiver.dot", out_file="quiver.png", engine="neato"):
     subprocess.run([engine, "-Tpng", "-Gdpi=200", in_file, "-o", out_file])
     os.remove(in_file)
     print(f"Rendered {out_file}")
+
+
+# def link_components(crossings):
+#     parent = {}
+ 
+#     def find(x):
+#         parent.setdefault(x, x)
+#         while parent[x] != x:
+#             parent[x] = parent[parent[x]]
+#             x = parent[x]
+#         return x
+ 
+#     for a, b, c in crossings:
+#         find(c)
+#         parent[find(a)] = find(b)
+ 
+#     groups = {}
+#     for x in list(parent):
+#         groups.setdefault(find(x), set()).add(x)
+#     return sorted(sorted(g) for g in groups.values())
+ 
+ 
+# def reverse_components(crossings, components_to_reverse):
+#     flipped = set()
+#     for comp in components_to_reverse:
+#         flipped.update(comp)
+#     new = []
+#     for a, b, c in crossings:
+#         if c in flipped:
+#             new.append((b, a, c))
+#         else:
+#             new.append((a, b, c))
+#     return new
+ 
+ 
+# def choose_orientation(name, crossings):
+#     # only matters for links (2+ components)
+#     comps = link_components(crossings)
+#     if len(comps) < 2:
+#         return crossings
+ 
+#     print(f"\n{name} has {len(comps)} components:")
+#     for i in range(len(comps)):
+#         print(f"  component {i + 1}: arcs {comps[i]}")
+ 
+#     while True:
+#         raw = input("Components to reverse, e.g. 1 or 1 3 (blank = keep as is): ").split()
+#         if all(x.isdigit() and 1 <= int(x) <= len(comps) for x in raw):
+#             break
+#         print("Please enter component numbers from the list above.")
+ 
+#     chosen = [comps[int(x) - 1] for x in set(raw)]
+#     return reverse_components(crossings, chosen)
 
 def read_knot(knot_number):
     print(f"\n-- Knot/link {knot_number} --")
