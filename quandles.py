@@ -575,8 +575,8 @@ def hyperquiver_workflow():
             link_names.append(name)
             crossings_list.append(crossings)
         k = int(input("\nNumber of quandles k in the sequence X_1, ..., X_k: "))
-        while k < 1:
-            k = int(input("Please enter a positive number: "))
+        # while k < 1:
+        #     k = int(input("Please enter a positive number: "))
         X_list = []
         for i in range(k):
             X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
@@ -594,6 +594,57 @@ def hyperquiver_workflow():
     for i in range(k):
         print(f"\n-- Endomorphisms S_{i + 1} of X_{i + 1} --")
         S_list.append(select_endomorphisms(X_list[i]))
+        print(S_list)
+        print(type(S_list))
+        if i + 1 < k:
+            print(f"\n-- Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2} --")
+            G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
+
+    print("\nUsing the same quandles, endomorphisms and homomorphisms for both knots/links.")
+    for i in range(num_links):
+        build_hyperquivers(crossings_list[i], (X_list, S_list, G_list), link_names[i])
+
+def karina_workflow():
+    print("This is the Karina mode, this means the first quandle and endomorphism sets will be chosen to match example 8 in her thesis. This means you do not get to choose either of these things.")
+    inpt = ""
+    while inpt != "y":
+        num_links = int(input("How many links do you want to compare?\n"))
+        link_names = []
+        crossings_list = []
+        for m in range (num_links):
+            name, crossings = read_knot(m + 1)
+            link_names.append(name)
+            crossings_list.append(crossings)
+        k = int(input("\nNumber of quandles k in the sequence X_1, ..., X_k: "))
+        # while k < 1:
+        #     k = int(input("Please enter a positive number: "))
+        X_list = []
+        X_list.append([[0, 3, 1, 2, 2, 1, 0, 3],
+                       [2, 1, 3, 0, 3, 0, 1, 2],
+                       [3, 0, 2, 1, 0, 3, 2, 1],
+                       [1, 2, 0, 3, 1, 2, 3, 0],
+                       [7, 7, 7, 7, 4, 4, 4, 4],
+                       [4, 4, 4, 4, 5, 5, 5, 5],
+                       [6, 6, 6, 6, 6, 6, 6, 6],
+                       [5, 5, 5, 5, 7, 7, 7, 7]])
+        for i in range(1, k):
+            X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
+        for m in range(num_links):
+            for n in range(num_links):
+                for i in range(k):
+                    if (n > m):
+                        count1, count2 = get_quandle_coloring_number(crossings_list[m], crossings_list[n], X_list[i])
+                        print(f"X_{i + 1}: |Hom(Q_X({link_names[m]}), X_{i + 1})| = {count1}, |Hom(Q_X({link_names[n]}), X_{i + 1})| = {count2}")
+        print("Would you like to select these knots and quandles? (y/N):", end='')
+        inpt = input()
+
+    S_list = []
+    S_list.append({0: [6], 1: [6], 2: [6], 3: [6], 4: [4], 5: [4], 6: [5], 7: [4]})
+    G_list = []
+    for i in range(1, k):
+        print(f"\n-- Endomorphisms S_{i + 1} of X_{i + 1} --")
+        S_list.append(select_endomorphisms(X_list[i]))
+    for i in range(k):
         if i + 1 < k:
             print(f"\n-- Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2} --")
             G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
@@ -889,6 +940,7 @@ def print_usage():
     print("  python3 quandles.py -e n           Generate all of the endomorphisms from a finate quandle to itself")
     print("  python3 quandles.py -c             Compare two knots/links using in-degree polynomials")
     print("  python3 quandles.py -hq            Compare two knots/links using the hyperquiver polynomial")
+    print("  python3 quandles.py -karina        Karina mode!")
 
 def main():
     args = sys.argv[1:]
@@ -997,6 +1049,9 @@ def main():
 
     elif mode == "-hq":
         hyperquiver_workflow()
+
+    elif mode == "-karina":
+        karina_workflow()
 
     else:
         print(f"Unknown mode: {mode}")
