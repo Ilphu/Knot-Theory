@@ -564,6 +564,26 @@ def build_hyperquivers(crossings1, D, name1="Knot 1"):
 
     return polynomial1#, polynomial2
 
+def select_S_and_G(X_list, preset_S=None):
+    # shared by the -hq and -karina workflows. for every layer i it picks the
+    # endomorphism subset S_i of X_i and (except for the last layer) the
+    # homomorphism subset G_i from X_i to X_{i+1}, each one either generated
+    # and selected or entered by hand (see choose_homomorphisms). preset_S, if
+    # given, is used as S_1 without asking (karina mode)
+    k = len(X_list)
+    S_list = []
+    G_list = []
+    for i in range(k):
+        if i == 0 and preset_S is not None:
+            S_list.append(preset_S)
+        else:
+            S_list.append(choose_homomorphisms(X_list[i], X_list[i],
+                                               f"Endomorphisms S_{i + 1} of X_{i + 1}"))
+        if i + 1 < k:
+            G_list.append(choose_homomorphisms(X_list[i], X_list[i + 1],
+                                               f"Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2}"))
+    return S_list, G_list
+
 def hyperquiver_workflow():
     inpt = ""
     while inpt != "y":
@@ -589,16 +609,7 @@ def hyperquiver_workflow():
         print("Would you like to select these knots and quandles? (y/N):", end='')
         inpt = input()
 
-    S_list = []
-    G_list = []
-    for i in range(k):
-        print(f"\n-- Endomorphisms S_{i + 1} of X_{i + 1} --")
-        S_list.append(select_endomorphisms(X_list[i]))
-        print(S_list)
-        print(type(S_list))
-        if i + 1 < k:
-            print(f"\n-- Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2} --")
-            G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
+    S_list, G_list = select_S_and_G(X_list)
 
     print("\nUsing the same quandles, endomorphisms and homomorphisms for both knots/links.")
     for i in range(num_links):
@@ -638,16 +649,9 @@ def karina_workflow():
         print("Would you like to select these knots and quandles? (y/N):", end='')
         inpt = input()
 
-    S_list = []
-    S_list.append({0: [6], 1: [6], 2: [6], 3: [6], 4: [4], 5: [4], 6: [5], 7: [4]})
-    G_list = []
-    for i in range(1, k):
-        print(f"\n-- Endomorphisms S_{i + 1} of X_{i + 1} --")
-        S_list.append(select_endomorphisms(X_list[i]))
-    for i in range(k):
-        if i + 1 < k:
-            print(f"\n-- Homomorphisms G_{i + 1} from X_{i + 1} to X_{i + 2} --")
-            G_list.append(select_homomorphisms(X_list[i], X_list[i + 1]))
+    # S_1 is fixed to the endomorphism from example 8, everything else is chosen
+    S_list, G_list = select_S_and_G(
+        X_list, {0: [6], 1: [6], 2: [6], 3: [6], 4: [4], 5: [4], 6: [5], 7: [4]})
 
     print("\nUsing the same quandles, endomorphisms and homomorphisms for both knots/links.")
     for i in range(num_links):
@@ -843,6 +847,59 @@ def select_homomorphisms(source, target, name="Homomorphisms"):
 
     return maps_to_subset(selected, len(source))
 
+def parse_map(raw):
+    # accepts "0 1 2 3", "0, 1, 2, 3" or "[0, 1, 2, 3]" -> [0, 1, 2, 3]
+    cleaned = raw.replace("[", " ").replace("]", " ").replace(",", " ")
+    return [int(x) for x in cleaned.split()]
+
+def read_maps(source, target, name="Homomorphisms"):
+    # reads a set of homomorphisms source -> target by hand. a map is the list
+    # [f(0), f(1), ..., f(n-1)], so the identity on an order 4 quandle is
+    # [0, 1, 2, 3]. every map is checked with is_homomorphism before it is
+    # accepted. returns the maps as a list of lists
+    n = len(source)
+    m = len(target)
+    print(f"Enter each map as {n} images, entry i is the image of element i "
+          f"(for example {list(range(n))} sends every element to itself).")
+    count = int(input(f"How many maps in {name}? "))
+    while count < 1:
+        count = int(input("Please enter a positive number: "))
+
+    maps = []
+    while len(maps) < count:
+        raw = input(f"Map {len(maps) + 1}: ")
+        try:
+            mapping = parse_map(raw)
+        except ValueError:
+            print("Please enter integers only.")
+            continue
+        if len(mapping) != n:
+            print(f"A map needs exactly {n} entries.")
+        elif any(val < 0 or val >= m for val in mapping):
+            print(f"Every entry must be between 0 and {m - 1}.")
+        elif not is_homomorphism(source, target, mapping):
+            print("That map is not a homomorphism, try again.")
+        elif mapping in maps:
+            print("You already entered that map.")
+        else:
+            maps.append(mapping)
+    return maps
+
+def choose_homomorphisms(source, target, name="Homomorphisms"):
+    # same two options as select_target_quandle: generate and select from the
+    # list, or enter the maps by hand. returns the {x: [images]} format, just
+    # like select_homomorphisms
+    print(f"\n-- {name} --")
+    print("1. Generate all and select from the list")
+    print("2. Enter maps manually")
+    choice = int(input("Choose 1 or 2: "))
+    while choice != 1 and choice != 2:
+        choice = int(input("Please enter 1 or 2: "))
+
+    if choice == 1:
+        return select_homomorphisms(source, target, name)
+    return maps_to_subset(read_maps(source, target, name), len(source))
+
 def select_endomorphisms(quandle):
     return select_homomorphisms(quandle, quandle, "Endomorphisms")
 
@@ -875,6 +932,52 @@ def get_quandle_coloring_number(crossings1, crossings2, target, name1="Knot 1", 
     count2, maps2 = count_knot_homomorphisms(presentation2, target)
 
     return (count1, count2)
+
+def image_enhancement_polynomial(maps, target):
+    # Phi_Im(L) = sum over colorings f in Hom(Q(L), T) of u^|Im(f)|.
+    # maps is the list of colorings from count_knot_homomorphisms. returns
+    # {|Im f|: number of colorings with that image size}, the same format as
+    # in_degree_polynomial, so polynomial_string can print it
+    polynomial = {}
+    for f in maps:
+        add_term(polynomial, check_closure(f, target)[1])
+    return polynomial
+
+def image_enhancement_workflow():
+    inpt = ""
+    while inpt != "y":
+        num_links = int(input("How many links do you want to compute the image enhancement polynomial for?\n"))
+        link_names = []
+        crossings_list = []
+        for m in range (num_links):
+            name, crossings = read_knot(m + 1)
+            link_names.append(name)
+            crossings_list.append(crossings)
+        target = select_target_quandle("Target quandle (for ALL knots/links)")
+
+        maps_list = []
+        for m in range(num_links):
+            count, maps = count_knot_homomorphisms(build_presentation(crossings_list[m]), target)
+            maps_list.append(maps)
+            print(f"|Hom(Q_X({link_names[m]}), X)| = {count}")
+        print("Would you like to select these knots and quandle? (y/N):", end='')
+        inpt = input()
+
+    polynomials = []
+    for m in range(num_links):
+        polynomial = image_enhancement_polynomial(maps_list[m], target)
+        polynomials.append(polynomial)
+        print(f"\n{link_names[m]}:")
+        print("Image enhancement polynomial:", polynomial_string(polynomial))
+
+    for m in range(num_links):
+        for n in range(m + 1, num_links):
+            if polynomials[m] != polynomials[n]:
+                print(f"\n{link_names[m]} and {link_names[n]} are distinguished by the image enhancement polynomial.")
+            else:
+                print(f"\n{link_names[m]} and {link_names[n]} are not distinguished by the image enhancement polynomial for this target quandle.")
+
+    return polynomials
 
 def compare_knots(crossings1, crossings2, target, endo_subset, name1="Knot 1", name2="Knot 2"):
     presentation1 = build_presentation(crossings1)
@@ -940,7 +1043,9 @@ def print_usage():
     print("  python3 quandles.py -e n           Generate all of the endomorphisms from a finate quandle to itself")
     print("  python3 quandles.py -c             Compare two knots/links using in-degree polynomials")
     print("  python3 quandles.py -hq            Compare two knots/links using the hyperquiver polynomial")
+    print("                                     (endo/homomorphism sets can be generated or entered by hand)")
     print("  python3 quandles.py -karina        Karina mode!")
+    print("  python3 quandles.py -ie            Compute the image enhancement polynomial of knots/links for one target quandle")
 
 def main():
     args = sys.argv[1:]
@@ -1052,6 +1157,9 @@ def main():
 
     elif mode == "-karina":
         karina_workflow()
+
+    elif mode == "-ie":
+        image_enhancement_workflow()
 
     else:
         print(f"Unknown mode: {mode}")
