@@ -595,8 +595,8 @@ def hyperquiver_workflow():
             link_names.append(name)
             crossings_list.append(crossings)
         k = int(input("\nNumber of quandles k in the sequence X_1, ..., X_k: "))
-        # while k < 1:
-        #     k = int(input("Please enter a positive number: "))
+        while k < 1:
+            k = int(input("Please enter a positive number: "))
         X_list = []
         for i in range(k):
             X_list.append(select_target_quandle(f"Quandle X_{i + 1} (for BOTH knots/links)"))
@@ -1025,10 +1025,12 @@ def comparison_workflow():
         print(f"Q_X({name1}) = {count1}\nQ_X({name2}) = {count2}")
         print("Would you like to select these knots and quandle? (y/N):", end='')
         inpt = input()
-        
-    endo_subset = select_endomorphisms(target)
+    X_list = []
+    X_list.append(target)
+    # endo_subset = select_endomorphisms(target)
+    S_list, G_list = select_S_and_G(X_list)
     print("\nUsing the same target quandle and endomorphisms for both knots/links.")
-    compare_knots(crossings1, crossings2, target, endo_subset, name1, name2)
+    compare_knots(crossings1, crossings2, target, S_list[0], name1, name2)
 
 def print_usage():
     print("Usage:")
