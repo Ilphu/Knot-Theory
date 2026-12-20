@@ -657,6 +657,39 @@ def karina_workflow():
     for i in range(num_links):
         build_hyperquivers(crossings_list[i], (X_list, S_list, G_list), link_names[i])
 
+def auto_workflow():
+    link_names = ["L2a1", "L7a5", "L7a6", "L6a1", "L4a1", 
+                  "L7a2", "L7n1", "L5a1", "L6a2", "L7a3", 
+                  "L7n2", "L7a1", "L7a4", "L6a3", "L6a5", 
+                  "L6n1", "L6a4", "L7a7",]
+    X1 = [
+        [0, 3, 1, 2, 2, 1, 0, 3],
+        [2, 1, 3, 0, 3, 0, 1, 2],
+        [3, 0, 2, 1, 0, 3, 2, 1],
+        [1, 2, 0, 3, 1, 2, 3, 0],
+        [7, 7, 7, 7, 4, 4, 4, 4],
+        [4, 4, 4, 4, 5, 5, 5, 5],
+        [6, 6, 6, 6, 6, 6, 6, 6],
+        [5, 5, 5, 5, 7, 7, 7, 7],
+    ]
+    S1 = maps_to_subset([[6, 6, 6, 6, 4, 4, 5, 4]], len(X1))
+
+    k = int(input("Total number of quandles, including X_1 (at least 2): "))
+    while k < 2:
+        k = int(input("Please enter an integer of at least 2: "))
+
+    X_list = [X1]
+    for i in range(1, k):
+        X_list.append(select_target_quandle(
+            f"Quandle X_{i + 1} (for ALL selected links)"))
+    S_list, G_list = select_S_and_G(X_list, preset_S=S1)
+    D = (X_list, S_list, G_list)
+    results = {}
+    for name in link_names:
+        results[name] = build_hyperquivers(knot_database[name], D, name)
+
+    return results
+
 def write_quandles_to_file(quandles, filename):
     f = open(filename, "w")
     f.write(f"Number of quandles: {len(quandles)}\n")
@@ -1162,6 +1195,9 @@ def main():
 
     elif mode == "-ie":
         image_enhancement_workflow()
+
+    elif mode == "-auto":
+        auto_workflow()
 
     else:
         print(f"Unknown mode: {mode}")
